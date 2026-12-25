@@ -1,0 +1,41 @@
+name: Publish catalog
+# Whatever PDF was added last becomes the website's catalog, always at the same address: /catalog.pdf
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.go.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pick the newest PDF
+        run: |
+          mkdir site
+          best=""; when=0
+          while IFS= read -r -d '' f; do
+            t=$(git log -1 --format=%ct -- "$f")
+            head -c 5 "$f" | grep -q '%PDF-' || continue
+            if [ "$t" -gt "$when" ] || { [ "$t" -eq "$when" ] && [ "$f" = "catalog.pdf" ]; }; then best="$f"; when="$t"; fi
+          done < <(git ls-files -z | grep -zi '\.pdf$')
+          [ -n "$best" ] || { echo "No PDF found"; exit 1; }
+          echo "Using: $best"
+          cp "$best" site/catalog.pdf
+          echo '<!doctype html><meta charset="utf-8"><title>Catalog</title><meta http-equiv="refresh" content="0;url=catalog.pdf"><a href="catalog.pdf">Open the catalog</a>' > site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: go
+        uses: actions/deploy-pages@v4
