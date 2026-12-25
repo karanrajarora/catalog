@@ -1,0 +1,17 @@
+name: First catalog
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL https://strawsindia.com/ -o /tmp/p.html
+          python3 -c "import re,base64;s=open('/tmp/p.html').read();open('catalog.pdf','wb').write(base64.b64decode(re.search(r'id=\"catPdf\">([^<]+)<',s).group(1)))"
+          echo "79cd0c4ecdd0021eb67c78bb59865df3ffabedbdf22c658b261d00f0be8e23e4  catalog.pdf" | sha256sum -c
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add catalog.pdf; git commit -m "Add catalog"; git push
